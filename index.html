@@ -129,22 +129,22 @@
             const [fetching, setFetching] = useState(false);
 
             // --- 2. ระบบ Auto Fetch (ดึงหวยจริง) ---
-            // *** โค้ดส่วนนี้ถูกแก้ไขให้ใช้ API สำรอง (Lotto-API.com Endpoint List) ***
+            // *** โค้ดส่วนนี้ถูกแก้ไขให้เรียก Cloudflare Worker Proxy ***
             const fetchLottoData = async () => {
                 setFetching(true);
                 try {
-                    // ใช้ API ที่มีโอกาสอนุญาต CORS สูงสุด (API Lotto-API.com)
-                    const targetUrl = 'https://www.lotto-api.com/api/v1/list';
+                    // *** URL ที่เชื่อมต่อกับ Proxy Server ของคุณ (huay-proxy-fix.workers.dev) ***
+                    const targetUrl = 'https://huay-proxy-fix.smile8888.workers.dev'; 
                     
                     const res = await fetch(targetUrl);
                     
                     if (!res.ok) {
-                        throw new Error('API Response not OK');
+                        throw new Error('Proxy API Response not OK');
                     }
                     
                     const data = await res.json();
                     
-                    // กรองเอา 4 งวดล่าสุด (API นี้มักจะเรียงจากล่าสุดไปเก่า)
+                    // โค้ดส่วนนี้ใช้โครงสร้างข้อมูลของ ThaiDev API ที่ Worker ดึงมา
                     const targetDraws = data.data.slice(0, 4); 
 
                     const newHistory = [];
@@ -153,11 +153,11 @@
                         const draw = targetDraws[idx];
                         
                         // ดึงผลจาก API
-                        const top2 = draw.last_two_digits.toString(); // เลข 2 ตัวท้ายรางวัลที่ 1
-                        const bot2 = draw.bottom_two_digits.toString(); // เลข 2 ตัวล่าง
+                        const top2 = draw.last2.toString(); // เลข 2 ตัวท้ายรางวัลที่ 1
+                        const bot2 = draw.bottom2.toString(); // เลข 2 ตัวล่าง
 
                         // แปลงวันที่ 
-                        const dateStr = new Date(draw.draw_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+                        const dateStr = new Date(draw.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
 
                         newHistory.push({
                             id: idx + 1,
@@ -177,8 +177,8 @@
 
                 } catch (err) {
                     console.error("Fetch Error:", err);
-                    // แจ้งเตือนผู้ใช้ให้กรอกเองและระบุปัญหาที่แท้จริง
-                    alert('เชื่อมต่อกองสลากไม่สำเร็จ กรุณากรอกเองครับ (ปัญหา CORS หรือ API เปลี่ยนไปแล้ว)');
+                    // แจ้งเตือนผู้ใช้ว่ามีปัญหาที่ Proxy Server
+                    alert('เชื่อมต่อกองสลากไม่สำเร็จ กรุณากรอกเองครับ (ปัญหา CORS ถูกแก้แล้ว แต่ Proxy Server มีปัญหา หรือ URL ผิด)');
                 } finally {
                     setFetching(false);
                 }
