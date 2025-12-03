@@ -114,9 +114,10 @@
         );
 
         const App = () => {
-            // ใช้ 4 งวดเป็นค่า Default ตามที่ตกลงกัน
+            // ใช้ 4 งวดเป็นค่า Default
             const MODE = 4;
             
+            // ใช้ชื่อ Label เดิม (ล่าสุด, ย้อน 1, 2, 3)
             const [history, setHistory] = useState([
                 { id: 1, label: "ล่าสุด", top: '', bottom: '' },
                 { id: 2, label: "ย้อน 1", top: '', bottom: '' },
@@ -126,66 +127,11 @@
 
             const [results, setResults] = useState(null);
             const [loading, setLoading] = useState(false);
-            const [fetching, setFetching] = useState(false);
-
-            // --- 2. ระบบ Auto Fetch (ดึงหวยจริง) ---
-            // *** โค้ดส่วนนี้ถูกแก้ไขให้เรียก Cloudflare Worker Proxy ***
-            const fetchLottoData = async () => {
-                setFetching(true);
-                try {
-                    // *** URL ที่เชื่อมต่อกับ Proxy Server ของคุณ (huay-proxy-fix.workers.dev) ***
-                    const targetUrl = 'https://huay-proxy-fix.smile8888.workers.dev'; 
-                    
-                    const res = await fetch(targetUrl);
-                    
-                    if (!res.ok) {
-                        throw new Error('Proxy API Response not OK');
-                    }
-                    
-                    const data = await res.json();
-                    
-                    // โค้ดส่วนนี้ใช้โครงสร้างข้อมูลของ ThaiDev API ที่ Worker ดึงมา
-                    const targetDraws = data.data.slice(0, 4); 
-
-                    const newHistory = [];
-
-                    for (let idx = 0; idx < targetDraws.length; idx++) {
-                        const draw = targetDraws[idx];
-                        
-                        // ดึงผลจาก API
-                        const top2 = draw.last2.toString(); // เลข 2 ตัวท้ายรางวัลที่ 1
-                        const bot2 = draw.bottom2.toString(); // เลข 2 ตัวล่าง
-
-                        // แปลงวันที่ 
-                        const dateStr = new Date(draw.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-
-                        newHistory.push({
-                            id: idx + 1,
-                            label: dateStr,
-                            top: top2,
-                            bottom: bot2
-                        });
-                    }
-
-                    if (newHistory.length !== 4) {
-                         throw new Error('Retrieved less than 4 draws.');
-                    }
-
-                    setHistory(newHistory);
-                    setResults(null); 
-                    // alert('ดึงข้อมูลเรียบร้อย! พร้อมคำนวณ');
-
-                } catch (err) {
-                    console.error("Fetch Error:", err);
-                    // แจ้งเตือนผู้ใช้ว่ามีปัญหาที่ Proxy Server
-                    alert('เชื่อมต่อกองสลากไม่สำเร็จ กรุณากรอกเองครับ (ปัญหา CORS ถูกแก้แล้ว แต่ Proxy Server มีปัญหา หรือ URL ผิด)');
-                } finally {
-                    setFetching(false);
-                }
-            };
-            // *** สิ้นสุดส่วนที่แก้ไข ***
+            
+            // --- โค้ดส่วนดึงข้อมูลอัตโนมัติ (fetchLottoData) ถูกลบออกแล้ว ---
 
             const handleInput = (idx, field, val) => {
+                // จำกัดให้เป็นตัวเลข 0-9 และมีความยาวไม่เกิน 2 หลัก
                 if (!/^\d*$/.test(val) || val.length > 2) return;
                 const clone = [...history];
                 clone[idx][field] = val;
@@ -196,14 +142,14 @@
             // --- 3. ระบบคำนวณ (Core Logic) ---
             const calculate = () => {
                 // เช็คว่ากรอกครบไหม
-                if (history.some(h => h.top === '' && h.bottom === '')) {
-                    alert('กรุณากรอกข้อมูลให้ครบ 4 งวด หรือกดปุ่ม "ดึงข้อมูลอัตโนมัติ"');
+                if (history.some(h => h.top === '' || h.bottom === '')) {
+                    alert('กรุณากรอกข้อมูลให้ครบ 4 งวด (2 ตัวบนและ 2 ตัวล่าง) ก่อนทำการคำนวณ');
                     return;
                 }
 
                 setLoading(true);
 
-                // Delay 2 วินาที (เพื่อความขลัง + ให้ดูโฆษณา) 
+                // Delay 2 วินาที (เพื่อความขลัง)
                 setTimeout(() => {
                     const allDigits = ['0','1','2','3','4','5','6','7','8','9'];
                     const seenSet = new Set();
@@ -242,7 +188,7 @@
                             จักรพรรดิ<br/>เลขวิ่ง
                         </h1>
                         <p className="text-slate-400 text-xs mt-2 tracking-wide font-light">
-                            สูตรลับ 4 งวดพิฆาต (แม่นยำสูงสุด)
+                            สูตรลับ 4 งวดพิฆาต (ป้อนข้อมูลเอง)
                         </p>
                     </div>
 
@@ -250,21 +196,17 @@
                     <div className="px-4">
                         <AdSpace label="แบนเนอร์บน" />
                     </div>
-
-                    {/* Auto Fetch Button */}
+                    
+                    {/* Note Box */}
                     <div className="px-4 mb-6">
-                        <button 
-                            onClick={fetchLottoData}
-                            disabled={fetching}
-                            className="w-full py-3 rounded-xl border border-slate-700 bg-slate-800/80 text-sky-400 font-bold hover:bg-slate-700 hover:text-sky-300 transition flex items-center justify-center gap-2 shadow-lg"
-                        >
-                            {fetching ? (
-                                <><i className="fas fa-sync fa-spin"></i> กำลังเชื่อมต่อ...</>
-                            ) : (
-                                <><i className="fas fa-cloud-download-alt"></i> ดึงผลย้อนหลังอัตโนมัติ</>
-                            )}
-                        </button>
+                         <div className="bg-slate-700/50 rounded-xl p-3 text-center border border-slate-600">
+                             <p className="text-sm font-bold text-slate-300">
+                                <i className="fas fa-exclamation-triangle text-yellow-400 mr-2"></i> 
+                                โปรดป้อนผลลัพธ์ 4 งวดล่าสุดด้วยตนเอง
+                             </p>
+                         </div>
                     </div>
+
 
                     {/* Input Table */}
                     <div className="px-4 mb-6">
@@ -272,7 +214,7 @@
                             
                             {/* Grid Header */}
                             <div className="grid grid-cols-12 gap-3 mb-3 text-center text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                                <div className="col-span-4 text-left pl-2">งวดวันที่</div>
+                                <div className="col-span-4 text-left pl-2">งวดที่</div>
                                 <div className="col-span-4 text-blue-400">บน (2ตัว)</div>
                                 <div className="col-span-4 text-red-400">ล่าง (2ตัว)</div>
                             </div>
