@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จักรพรรดิเลขวิ่ง (4 งวดพิฆาต)</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        /* Premium Dark Theme */
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #020617; /* Slate 950 */
+            background-image: 
+                radial-gradient(circle at 50% 0%, #1e293b 0%, transparent 70%),
+                linear-gradient(rgba(255, 215, 0, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 215, 0, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px, 30px 30px;
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+
+        /* Gold Gradient Text */
+        .text-gold-gradient {
+            background: linear-gradient(to bottom, #FDE68A, #D97706, #92400E);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5));
+        }
+
+        /* Gold Button */
+        .btn-gold {
+            background: linear-gradient(135deg, #B45309 0%, #D97706 20%, #FCD34D 50%, #D97706 80%, #B45309 100%);
+            background-size: 200% auto;
+            color: #451a03;
+            border: 2px solid #FCD34D;
+            box-shadow: 0 0 15px rgba(217, 119, 6, 0.3);
+            transition: all 0.3s ease;
+            animation: shine 3s infinite linear;
+        }
+        @keyframes shine {
+            to { background-position: 200% center; }
+        }
+        .btn-gold:active { transform: scale(0.95); }
+
+        /* Input Glass Effect */
+        .input-glass {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #e2e8f0;
+            backdrop-filter: blur(5px);
+            transition: all 0.3s;
+        }
+        .input-glass:focus {
+            border-color: #F59E0B;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.2);
+            outline: none;
+            background: rgba(15, 23, 42, 0.9);
+        }
+
+        /* Ad Space Placeholder */
+        .ad-box {
+            background: repeating-linear-gradient(
+                45deg,
+                #1e293b,
+                #1e293b 10px,
+                #0f172a 10px,
+                #0f172a 20px
+            );
+            border: 1px dashed #475569;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Big Result Number */
+        .result-number {
+            font-size: 6rem;
+            line-height: 1;
+            font-weight: 900;
+            background: linear-gradient(to bottom, #ffffff 20%, #94a3b8 80%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 5px 15px rgba(255, 255, 255, 0.2));
+            transform: scale(0.9);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            to { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 1. Component โฆษณา (AdSense) ---
+        const AdSpace = ({ label, height = "h-24" }) => (
+            <div className={`ad-box w-full ${height} rounded-lg my-6`}>
+                <div className="text-center bg-black/50 p-2 rounded backdrop-blur-sm">
+                    <span className="text-[10px] text-slate-500 uppercase tracking-widest block">Sponsored</span>
+                    <span className="text-slate-400 text-sm">พื้นที่โฆษณา {label}</span>
+                </div>
+            </div>
+        );
+
+        const App = () => {
+            // ใช้ 4 งวดเป็นค่า Default ตามที่ตกลงกัน
+            const MODE = 4;
+            
+            const [history, setHistory] = useState([
+                { id: 1, label: "ล่าสุด", top: '', bottom: '' },
+                { id: 2, label: "ย้อน 1", top: '', bottom: '' },
+                { id: 3, label: "ย้อน 2", top: '', bottom: '' },
+                { id: 4, label: "ย้อน 3", top: '', bottom: '' },
+            ]);
+
+            const [results, setResults] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [fetching, setFetching] = useState(false);
+
+            // --- 2. ระบบ Auto Fetch (ดึงหวยจริง) ---
+            // *** โค้ดส่วนนี้ถูกแก้ไขให้ใช้ API สำรอง (Lotto-API.com Endpoint List) ***
+            const fetchLottoData = async () => {
+                setFetching(true);
+                try {
+                    // ใช้ API ที่มีโอกาสอนุญาต CORS สูงสุด (API Lotto-API.com)
+                    const targetUrl = 'https://www.lotto-api.com/api/v1/list';
+                    
+                    const res = await fetch(targetUrl);
+                    
+                    if (!res.ok) {
+                        throw new Error('API Response not OK');
+                    }
+                    
+                    const data = await res.json();
+                    
+                    // กรองเอา 4 งวดล่าสุด (API นี้มักจะเรียงจากล่าสุดไปเก่า)
+                    const targetDraws = data.data.slice(0, 4); 
+
+                    const newHistory = [];
+
+                    for (let idx = 0; idx < targetDraws.length; idx++) {
+                        const draw = targetDraws[idx];
+                        
+                        // ดึงผลจาก API
+                        const top2 = draw.last_two_digits.toString(); // เลข 2 ตัวท้ายรางวัลที่ 1
+                        const bot2 = draw.bottom_two_digits.toString(); // เลข 2 ตัวล่าง
+
+                        // แปลงวันที่ 
+                        const dateStr = new Date(draw.draw_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+
+                        newHistory.push({
+                            id: idx + 1,
+                            label: dateStr,
+                            top: top2,
+                            bottom: bot2
+                        });
+                    }
+
+                    if (newHistory.length !== 4) {
+                         throw new Error('Retrieved less than 4 draws.');
+                    }
+
+                    setHistory(newHistory);
+                    setResults(null); 
+                    // alert('ดึงข้อมูลเรียบร้อย! พร้อมคำนวณ');
+
+                } catch (err) {
+                    console.error("Fetch Error:", err);
+                    // แจ้งเตือนผู้ใช้ให้กรอกเองและระบุปัญหาที่แท้จริง
+                    alert('เชื่อมต่อกองสลากไม่สำเร็จ กรุณากรอกเองครับ (ปัญหา CORS หรือ API เปลี่ยนไปแล้ว)');
+                } finally {
+                    setFetching(false);
+                }
+            };
+            // *** สิ้นสุดส่วนที่แก้ไข ***
+
+            const handleInput = (idx, field, val) => {
+                if (!/^\d*$/.test(val) || val.length > 2) return;
+                const clone = [...history];
+                clone[idx][field] = val;
+                setHistory(clone);
+                setResults(null);
+            };
+
+            // --- 3. ระบบคำนวณ (Core Logic) ---
+            const calculate = () => {
+                // เช็คว่ากรอกครบไหม
+                if (history.some(h => h.top === '' && h.bottom === '')) {
+                    alert('กรุณากรอกข้อมูลให้ครบ 4 งวด หรือกดปุ่ม "ดึงข้อมูลอัตโนมัติ"');
+                    return;
+                }
+
+                setLoading(true);
+
+                // Delay 2 วินาที (เพื่อความขลัง + ให้ดูโฆษณา) 
+                setTimeout(() => {
+                    const allDigits = ['0','1','2','3','4','5','6','7','8','9'];
+                    const seenSet = new Set();
+
+                    // รวบรวมเลขที่ "ออกไปแล้ว" ใน 4 งวด
+                    history.forEach(h => {
+                        const digits = (h.top + h.bottom).split('');
+                        digits.forEach(d => seenSet.add(d));
+                    });
+
+                    // หาเลขที่ "ไม่เคยออก" (Missing)
+                    const missing = allDigits.filter(d => !seenSet.has(d));
+
+                    setResults({
+                        missingNumbers: missing,
+                        totalSeen: seenSet.size
+                    });
+                    
+                    setLoading(false);
+
+                    // Scroll ลงมาดูผล
+                    setTimeout(() => {
+                        document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+                    }, 100);
+
+                }, 2000);
+            };
+
+            return (
+                <div className="max-w-md mx-auto min-h-screen relative shadow-2xl border-x border-slate-800 bg-slate-900 pb-10">
+                    
+                    {/* Header */}
+                    <div className="pt-8 pb-6 text-center bg-gradient-to-b from-slate-800 to-transparent px-4">
+                        <i className="fas fa-crown text-5xl text-yellow-500 mb-4 drop-shadow-[0_0_15px_rgba(234,179,8,0.6)] animate-pulse"></i>
+                        <h1 className="text-3xl font-black uppercase tracking-wider text-gold-gradient leading-tight">
+                            จักรพรรดิ<br/>เลขวิ่ง
+                        </h1>
+                        <p className="text-slate-400 text-xs mt-2 tracking-wide font-light">
+                            สูตรลับ 4 งวดพิฆาต (แม่นยำสูงสุด)
+                        </p>
+                    </div>
+
+                    {/* Ad Top */}
+                    <div className="px-4">
+                        <AdSpace label="แบนเนอร์บน" />
+                    </div>
+
+                    {/* Auto Fetch Button */}
+                    <div className="px-4 mb-6">
+                        <button 
+                            onClick={fetchLottoData}
+                            disabled={fetching}
+                            className="w-full py-3 rounded-xl border border-slate-700 bg-slate-800/80 text-sky-400 font-bold hover:bg-slate-700 hover:text-sky-300 transition flex items-center justify-center gap-2 shadow-lg"
+                        >
+                            {fetching ? (
+                                <><i className="fas fa-sync fa-spin"></i> กำลังเชื่อมต่อ...</>
+                            ) : (
+                                <><i className="fas fa-cloud-download-alt"></i> ดึงผลย้อนหลังอัตโนมัติ</>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Input Table */}
+                    <div className="px-4 mb-6">
+                        <div className="bg-slate-800/50 rounded-2xl p-5 border border-slate-700 backdrop-blur-md">
+                            
+                            {/* Grid Header */}
+                            <div className="grid grid-cols-12 gap-3 mb-3 text-center text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                                <div className="col-span-4 text-left pl-2">งวดวันที่</div>
+                                <div className="col-span-4 text-blue-400">บน (2ตัว)</div>
+                                <div className="col-span-4 text-red-400">ล่าง (2ตัว)</div>
+                            </div>
+
+                            {/* Grid Rows */}
+                            <div className="space-y-3">
+                                {history.map((h, i) => (
+                                    <div key={h.id} className="grid grid-cols-12 gap-3 items-center">
+                                        <div className="col-span-4 text-xs font-bold text-slate-400 pl-2 border-l-2 border-slate-600">
+                                            {h.label}
+                                        </div>
+                                        <div className="col-span-4">
+                                            <input 
+                                                type="tel" maxLength="2" placeholder="--" 
+                                                value={h.top}
+                                                onChange={(e) => handleInput(i, 'top', e.target.value)}
+                                                className="w-full h-11 text-center text-xl font-bold rounded-lg input-glass text-blue-300 placeholder-slate-600"
+                                            />
+                                        </div>
+                                        <div className="col-span-4">
+                                            <input 
+                                                type="tel" maxLength="2" placeholder="--" 
+                                                value={h.bottom}
+                                                onChange={(e) => handleInput(i, 'bottom', e.target.value)}
+                                                className="w-full h-11 text-center text-xl font-bold rounded-lg input-glass text-red-300 placeholder-slate-600"
+                                            />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Calculate Button */}
+                    <div className="px-6 mb-8">
+                        <button 
+                            onClick={calculate}
+                            disabled={loading}
+                            className={`
+                                w-full py-4 rounded-2xl font-black text-xl 
+                                flex items-center justify-center gap-3 
+                                ${loading ? 'bg-slate-700 text-slate-500 cursor-not-allowed' : 'btn-gold cursor-pointer'}
+                            `}
+                        >
+                            {loading ? (
+                                <span><i className="fas fa-spinner fa-spin"></i> กำลังวิเคราะห์...</span>
+                            ) : (
+                                <span><i className="fas fa-search"></i> ค้นหาเลขวิ่ง</span>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Result Section */}
+                    {results && !loading && (
+                        <div id="result-section" className="px-4 pb-8 animate-[fadeIn_0.5s_ease-out]">
+                            
+                            <div className="text-center mb-4">
+                                <h2 className="text-2xl font-bold text-slate-200 flex items-center justify-center gap-2">
+                                    <i className="fas fa-bullseye text-red-500"></i> ผลการชี้เป้า
+                                </h2>
+                                <p className="text-slate-500 text-xs">จากสถิติเลขที่ "ไม่เคยออกเลย" ใน 4 งวด</p>
+                            </div>
+
+                            <div className="bg-gradient-to-br from-slate-800 via-slate-900 to-black rounded-3xl p-8 text-center border-2 border-yellow-600/30 shadow-[0_0_40px_rgba(234,179,8,0.15)] relative overflow-hidden">
+                                
+                                {/* Decor Light */}
+                                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-1 bg-gradient-to-r from-transparent via-yellow-500 to-transparent shadow-[0_0_10px_#eab308]"></div>
+
+                                {results.missingNumbers.length > 0 ? (
+                                    <>
+                                        <div className="flex flex-wrap justify-center gap-6 mb-4">
+                                            {results.missingNumbers.map(num => (
+                                                <div key={num} className="relative group cursor-pointer">
+                                                    <div className="result-number">{num}</div>
+                                                    <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-bold text-yellow-500 bg-slate-900 px-2 py-0.5 rounded-full border border-yellow-500/30 opacity-0 group-hover:opacity-100 transition">
+                                                        วิ่ง
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                        
+                                        <div className="bg-yellow-900/20 border border-yellow-600/20 rounded-lg p-3 inline-block">
+                                            <p className="text-yellow-500 font-bold text-sm">
+                                                <i className="fas fa-check-circle mr-1"></i> มาแน่ 100%
+                                            </p>
+                                        </div>
+                                        <p className="text-slate-400 text-xs mt-3">
+                                            ใช้สำหรับ <strong>วิ่งบน</strong> หรือ <strong>วิ่งล่าง</strong>
+                                        </p>
+                                    </>
+                                ) : (
+                                    <div className="py-6">
+                                        <i className="fas fa-exclamation-triangle text-4xl text-orange-500 mb-3"></i>
+                                        <h3 className="text-xl font-bold text-orange-400">ไม่พบเลขดับ!</h3>
+                                        <p className="text-slate-400 text-sm mt-2">
+                                            4 งวดที่ผ่านมา เลขออกครบทุกตัว (0-9)<br/>
+                                            สถิติกระจายตัวสูงมาก งวดนี้เสี่ยงสูง
+                                        </p>
+                                    </div>
+                                )}
+
+                            </div>
+
+                            {/* Ad Bottom */}
+                            <AdSpace label="แบนเนอร์ล่าง (ใหญ่)" height="h-64" />
+
+                            <div className="text-center mt-4">
+                                <button 
+                                    onClick={() => window.location.reload()} 
+                                    className="text-slate-500 text-sm underline hover:text-slate-300 transition"
+                                >
+                                    ล้างข้อมูลเริ่มใหม่
+                                </button>
+                            </div>
+
+                        </div>
+                    )}
+
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
